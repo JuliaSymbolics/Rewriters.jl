@@ -210,12 +210,12 @@ end
 @generated function (rw::RestartedChain{<:NTuple{N, Any}})(x) where {N}
     steps = [
         quote
-                f = rw.rws[$i]
-                y = @timer cached_repr(repr(f)) f(x)
-                if y !== nothing
-                    return Chain(rw.rws)(y)
+            f = rw.rws[$i]
+            y = @timer cached_repr(repr(f)) f(x)
+            if y !== nothing
+                return Chain(rw.rws)(y)
             end
-            end for i in 1:N
+        end for i in 1:N
     ]
     return Expr(:block, steps..., :(return x))
 end
