@@ -1,16 +1,13 @@
-const TIMER_OUTPUTS = true
 const being_timed = Ref{Bool}(false)
 
-if TIMER_OUTPUTS
-    import TimerOutputs: timeit
+import TimerOutputs: timeit
 
-    struct TimerCall{F, A}
-        f::F
-        args::A
-    end
-
-    (call::TimerCall)() = call.f(call.args...)
+struct TimerCall{F, A}
+    f::F
+    args::A
 end
+
+(call::TimerCall)() = call.f(call.args...)
 
 """
     @timer name expr
@@ -30,23 +27,20 @@ returned.
 The value of `expr`.
 """
 macro timer(name, expr)
-    if TIMER_OUTPUTS
-        timed_expr = if expr isa Expr && expr.head === :call
-            f = expr.args[1]
-            args = Expr(:tuple, map(esc, expr.args[2:end])...)
-            :(timeit(TimerCall($(esc(f)), $args), $(esc(name))))
-        else
-            :(timeit(() -> $(esc(expr)), $(esc(name))))
-        end
-        return :(
-            if being_timed[]
-                $timed_expr
-            else
-                $(esc(expr))
-            end
-        )
+    timed_expr = if expr isa Expr && expr.head === :call
+        f = expr.args[1]
+        args = Expr(:tuple, map(esc, expr.args[2:end])...)
+        :(timeit(TimerCall($(esc(f)), $args), $(esc(name))))
+    else
+        :(timeit(() -> $(esc(expr)), $(esc(name))))
     end
-    return esc(expr)
+    return :(
+        if being_timed[]
+            $timed_expr
+        else
+            $(esc(expr))
+        end
+    )
 end
 
 """
