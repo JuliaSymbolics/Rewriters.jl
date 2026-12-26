@@ -56,9 +56,6 @@ struct Empty end
 
 (rw::Empty)(x) = nothing
 
-instrument(x, f) = f(x)
-instrument(x::Empty, f) = x
-
 """
     IfElse(cond, yes, no)
 
@@ -96,8 +93,6 @@ struct IfElse{F, A, B}
     """Rewriter used when `cond(x)` is `false`."""
     no::B
 end
-
-instrument(x::IfElse, f) = IfElse(x.cond, instrument(x.yes, f), instrument(x.no, f))
 
 function (rw::IfElse)(x)
     return rw.cond(x) ? rw.yes(x) : rw.no(x)
@@ -167,8 +162,6 @@ function (rw::Chain)(x)
     return x
 end
 
-instrument(c::Chain, f) = Chain(map(x -> instrument(x, f), c.rws))
-
 """
     RestartedChain(rws)
 
@@ -194,8 +187,6 @@ struct RestartedChain{Cs}
     """Iterable of callable rewriters applied in sequence."""
     rws::Cs
 end
-
-instrument(c::RestartedChain, f) = RestartedChain(map(x -> instrument(x, f), c.rws))
 
 function (rw::RestartedChain)(x)
     for f in rw.rws
@@ -255,8 +246,6 @@ struct Fixpoint{C}
     rw::C
 end
 
-instrument(x::Fixpoint, f) = Fixpoint(instrument(x.rw, f))
-
 function (rw::Fixpoint)(x)
     f = rw.rw
     y = @timer cached_repr(f) f(x)
@@ -272,15 +261,6 @@ struct Walk{ord, C, F, threaded}
     rw::C
     thread_cutoff::Int
     similarterm::F
-end
-
-function instrument(x::Walk{ord, C, F, threaded}, f) where {ord, C, F, threaded}
-    irw = instrument(x.rw, f)
-    return Walk{ord, typeof(irw), typeof(x.similarterm), threaded}(
-        irw,
-        x.thread_cutoff,
-        x.similarterm
-    )
 end
 
 using .Threads
@@ -373,7 +353,6 @@ struct PassThrough{C}
     """Callable rewriter whose `nothing` result is replaced with its input."""
     rw::C
 end
-instrument(x::PassThrough, f) = PassThrough(instrument(x.rw, f))
 
 (p::PassThrough)(x) = (y = p.rw(x); y === nothing ? x : y)
 
@@ -415,20 +394,6 @@ function (p::Walk{ord, C, F, true})(x) where {ord, C, F}
     else
         return p.rw(x)
     end
-end
-
-function instrument_io(x)
-    function io_instrumenter(r)
-        return function (args...)
-            println("Rule: ", r)
-            println("Input: ", args)
-            res = r(args...)
-            println("Output: ", res)
-            return res
-        end
-    end
-
-    return instrument(x, io_instrumenter)
 end
 
 include("precompile.jl")
